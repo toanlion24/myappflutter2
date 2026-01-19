@@ -1,3 +1,6 @@
+import 'package:intl/intl.dart';
+import '../constants/app_constants.dart';
+
 /// App Utilities
 /// Các hàm tiện ích dùng chung
 class AppUtils {
@@ -22,6 +25,19 @@ class AppUtils {
   // Format date
   static String formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  // Format date time
+  static String formatDateTime(DateTime date) {
+    return DateFormat(AppConstants.dateTimeFormat).format(date);
+  }
+
+  // Format currency
+  static String formatCurrency(double amount) {
+    return NumberFormat.currency(
+      locale: AppConstants.currencyLocale,
+      symbol: AppConstants.currencySymbol,
+    ).format(amount);
   }
 
   // Private constructor

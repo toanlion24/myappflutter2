@@ -11,15 +11,18 @@ class ProductProvider with ChangeNotifier {
   List<Product> _products = [];
   List<Product> _filteredProducts = [];
   List<Category> _categories = [];
-  
+
   String _searchQuery = '';
   String? _selectedCategoryId;
   String _sortBy = 'latest'; // latest, price_asc, price_desc, name
-  
+  double? _minPrice;
+  double? _maxPrice;
+  double? _minRating;
+
   bool _isLoading = false;
   bool _isLoadingMore = false;
   String? _errorMessage;
-  
+
   int _currentPage = 1;
   bool _hasMore = true;
 
@@ -45,6 +48,15 @@ class ProductProvider with ChangeNotifier {
   /// Sort option hiện tại
   String get sortBy => _sortBy;
 
+  /// Giá tối thiểu
+  double? get minPrice => _minPrice;
+
+  /// Giá tối đa
+  double? get maxPrice => _maxPrice;
+
+  /// Rating tối thiểu
+  double? get minRating => _minRating;
+
   /// Loading state
   bool get isLoading => _isLoading;
 
@@ -63,7 +75,7 @@ class ProductProvider with ChangeNotifier {
   // ==================== Methods ====================
 
   /// Load danh sách sản phẩm
-  /// 
+  ///
   /// [refresh] - Refresh data (reset page về 1)
   Future<void> loadProducts({bool refresh = false}) async {
     if (refresh) {
@@ -90,7 +102,7 @@ class ProductProvider with ChangeNotifier {
       }
 
       _hasMore = products.length == AppConstants.productsPerPage;
-      
+
       // Apply filters và sort
       _applyFilters();
 
@@ -134,7 +146,7 @@ class ProductProvider with ChangeNotifier {
   }
 
   /// Tìm kiếm sản phẩm
-  /// 
+  ///
   /// [query] - Từ khóa tìm kiếm
   Future<void> searchProducts(String query) async {
     _searchQuery = query.trim();
@@ -169,7 +181,7 @@ class ProductProvider with ChangeNotifier {
   }
 
   /// Filter theo danh mục
-  /// 
+  ///
   /// [categoryId] - ID của danh mục (null = tất cả)
   Future<void> filterByCategory(String? categoryId) async {
     _selectedCategoryId = categoryId;
@@ -177,7 +189,7 @@ class ProductProvider with ChangeNotifier {
   }
 
   /// Sort sản phẩm
-  /// 
+  ///
   /// [sortBy] - 'latest', 'price_asc', 'price_desc', 'name'
   void sortProducts(String sortBy) {
     _sortBy = sortBy;
@@ -186,10 +198,10 @@ class ProductProvider with ChangeNotifier {
   }
 
   /// Load sản phẩm nổi bật
-  /// 
+  ///
   /// [limit] - Số lượng sản phẩm
-  /// 
-  /// Returns: List<Product>
+  ///
+  /// Returns: `List<Product>`
   Future<List<Product>> loadFeaturedProducts({int limit = 10}) async {
     try {
       return await _productService.getFeaturedProducts(limit: limit);
@@ -200,10 +212,10 @@ class ProductProvider with ChangeNotifier {
   }
 
   /// Load sản phẩm mới nhất
-  /// 
+  ///
   /// [limit] - Số lượng sản phẩm
-  /// 
-  /// Returns: List<Product>
+  ///
+  /// Returns: `List<Product>`
   Future<List<Product>> loadLatestProducts({int limit = 10}) async {
     try {
       return await _productService.getLatestProducts(limit: limit);
@@ -230,11 +242,34 @@ class ProductProvider with ChangeNotifier {
     }
   }
 
+  /// Filter theo khoảng giá
+  ///
+  /// [minPrice] - Giá tối thiểu (null = không giới hạn)
+  /// [maxPrice] - Giá tối đa (null = không giới hạn)
+  void filterByPrice(double? minPrice, double? maxPrice) {
+    _minPrice = minPrice;
+    _maxPrice = maxPrice;
+    _applyFilters();
+    notifyListeners();
+  }
+
+  /// Filter theo rating
+  ///
+  /// [minRating] - Rating tối thiểu (null = không giới hạn)
+  void filterByRating(double? minRating) {
+    _minRating = minRating;
+    _applyFilters();
+    notifyListeners();
+  }
+
   /// Clear filters và search
   void clearFilters() {
     _searchQuery = '';
     _selectedCategoryId = null;
     _sortBy = 'latest';
+    _minPrice = null;
+    _maxPrice = null;
+    _minRating = null;
     loadProducts(refresh: true);
   }
 
@@ -249,7 +284,25 @@ class ProductProvider with ChangeNotifier {
       final queryLower = _searchQuery.toLowerCase();
       filtered = filtered.where((product) {
         return product.name.toLowerCase().contains(queryLower) ||
-               product.description.toLowerCase().contains(queryLower);
+            product.description.toLowerCase().contains(queryLower);
+      }).toList();
+    }
+
+    // Apply price filter
+    if (_minPrice != null || _maxPrice != null) {
+      filtered = filtered.where((product) {
+        final price = product.currentPrice;
+        if (_minPrice != null && price < _minPrice!) return false;
+        if (_maxPrice != null && price > _maxPrice!) return false;
+        return true;
+      }).toList();
+    }
+
+    // Apply rating filter
+    if (_minRating != null) {
+      filtered = filtered.where((product) {
+        final rating = product.rating ?? 0.0;
+        return rating >= _minRating!;
       }).toList();
     }
 

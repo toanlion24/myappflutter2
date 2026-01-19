@@ -1,6 +1,7 @@
 import 'cart_item.dart';
 import 'address.dart';
 import 'user.dart';
+import 'payment.dart';
 
 /// Order Status Enum
 enum OrderStatus {
@@ -9,14 +10,6 @@ enum OrderStatus {
   shipped, // Đã giao hàng
   delivered, // Đã nhận hàng
   cancelled, // Đã hủy
-  refunded, // Đã hoàn tiền
-}
-
-/// Payment Status Enum
-enum PaymentStatus {
-  pending, // Chờ thanh toán
-  paid, // Đã thanh toán
-  failed, // Thanh toán thất bại
   refunded, // Đã hoàn tiền
 }
 
@@ -110,21 +103,7 @@ class Order {
       }
     }
 
-    // Parse payment status
-    PaymentStatus parsePaymentStatus(String status) {
-      switch (status.toLowerCase()) {
-        case 'pending':
-          return PaymentStatus.pending;
-        case 'paid':
-          return PaymentStatus.paid;
-        case 'failed':
-          return PaymentStatus.failed;
-        case 'refunded':
-          return PaymentStatus.refunded;
-        default:
-          return PaymentStatus.pending;
-      }
-    }
+    // Parse payment status - sử dụng PaymentStatus từ payment.dart
 
     // Parse payment method
     PaymentMethod parsePaymentMethod(String method) {
@@ -163,7 +142,7 @@ class Order {
       shippingAddressId: json['shipping_address_id'] as String?,
       paymentMethod: parsePaymentMethod(
           json['payment_method'] as String? ?? 'cash'),
-      paymentStatus: parsePaymentStatus(
+      paymentStatus: PaymentStatus.fromString(
           json['payment_status'] as String? ?? 'pending'),
       notes: json['notes'] as String?,
       createdAt: json['created_at'] != null
@@ -197,18 +176,7 @@ class Order {
       }
     }
 
-    String paymentStatusToString(PaymentStatus status) {
-      switch (status) {
-        case PaymentStatus.pending:
-          return 'pending';
-        case PaymentStatus.paid:
-          return 'paid';
-        case PaymentStatus.failed:
-          return 'failed';
-        case PaymentStatus.refunded:
-          return 'refunded';
-      }
-    }
+    // Sử dụng .value từ PaymentStatus enum trong payment.dart
 
     String paymentMethodToString(PaymentMethod method) {
       switch (method) {
@@ -237,7 +205,7 @@ class Order {
       'shipping_address': shippingAddress?.toJson(),
       'shipping_address_id': shippingAddressId,
       'payment_method': paymentMethodToString(paymentMethod),
-      'payment_status': paymentStatusToString(paymentStatus),
+      'payment_status': paymentStatus.value,
       'notes': notes,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),

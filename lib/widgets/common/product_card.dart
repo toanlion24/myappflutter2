@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../models/product.dart';
 import '../../core/constants/app_constants.dart';
 import '../../features/cart/providers/cart_provider.dart';
+import '../../routes/app_routes.dart';
 
 /// Product Card Widget
 /// 
@@ -73,6 +74,36 @@ class ProductCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
+
+                  // Brand (nếu có)
+                  if (product.brand != null && product.brand!.isNotEmpty) ...[
+                    Text(
+                      product.brand!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.blue[700],
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
+
+                  // Tags (nếu có)
+                  if (product.tags.isNotEmpty) ...[
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: product.tags.take(3).map((tag) => Chip(
+                        label: Text(
+                          tag,
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                        padding: EdgeInsets.zero,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      )).toList(),
+                    ),
+                    const SizedBox(height: 4),
+                  ],
 
                   // Rating (nếu có)
                   if (product.rating != null) ...[
@@ -383,7 +414,7 @@ class ProductCard extends StatelessWidget {
             label: 'Xem giỏ',
             textColor: Colors.white,
             onPressed: () {
-              Navigator.pushNamed(context, AppConstants.routeCart);
+              Navigator.pushNamed(context, AppRoutes.cart);
             },
           ),
         ),

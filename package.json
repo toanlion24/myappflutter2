@@ -1,0 +1,25 @@
+{
+  "name": "myappflutter2",
+  "version": "1.0.0",
+  "description": "Flutter E-Commerce App with Backend",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:flutter\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:flutter": "flutter run -d chrome",
+    "start": "npm run dev",
+    "install:all": "npm run install:backend && npm run install:flutter",
+    "install:backend": "cd backend && npm install",
+    "install:flutter": "flutter pub get"
+  },
+  "keywords": [
+    "flutter",
+    "ecommerce",
+    "nodejs",
+    "mongodb"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

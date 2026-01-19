@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../core/constants/app_constants.dart';
 import '../core/errors/app_exceptions.dart';
@@ -214,20 +215,57 @@ class ApiService {
       return error;
     }
     
+    // Xử lý SocketException (connection refused, no internet, etc.)
+    if (error is SocketException) {
+      final message = error.message.toLowerCase();
+      if (message.contains('connection refused') || 
+          message.contains('failed host lookup') ||
+          message.contains('network is unreachable')) {
+        return NetworkException(
+          'Không thể kết nối đến server. Vui lòng kiểm tra:\n'
+          '1. Backend server đang chạy trên port 3000\n'
+          '2. URL API: $baseUrl\n'
+          '3. Kết nối internet của bạn',
+        );
+      }
+      return NetworkException('Lỗi kết nối: ${error.message}');
+    }
+    
     // Xử lý HTTP exceptions
     if (error is http.ClientException) {
+      final message = error.message.toLowerCase();
+      if (message.contains('connection refused') ||
+          message.contains('failed host lookup')) {
+        return NetworkException(
+          'Không có kết nối internet. Vui lòng kiểm tra lại.\n'
+          'Đảm bảo backend server đang chạy: http://localhost:3000',
+        );
+      }
       return NetworkException('Network connection failed: ${error.message}');
     }
     
     // Xử lý timeout
     if (error.toString().contains('TimeoutException') ||
         error.toString().contains('timeout')) {
-      return NetworkException('Request timeout. Please check your connection.');
+      return NetworkException(
+        'Request timeout. Vui lòng kiểm tra kết nối internet và thử lại.',
+      );
     }
     
     // Xử lý format exceptions
     if (error is FormatException) {
       return NetworkException('Invalid response format: ${error.message}');
+    }
+    
+    // Xử lý connection refused từ string
+    final errorString = error.toString().toLowerCase();
+    if (errorString.contains('connection refused') ||
+        errorString.contains('failed host lookup') ||
+        errorString.contains('socketexception')) {
+      return NetworkException(
+        'Không có kết nối internet. Vui lòng kiểm tra lại.\n'
+        'Đảm bảo backend server đang chạy trên port 3000.',
+      );
     }
     
     // Xử lý các lỗi khác

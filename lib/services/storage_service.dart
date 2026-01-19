@@ -51,7 +51,7 @@ class StorageService {
 
   /// Đọc giỏ hàng từ local storage
   /// 
-  /// Returns: List<CartItem> - Danh sách items trong giỏ hàng
+  /// Returns: `List<CartItem>` - Danh sách items trong giỏ hàng
   /// Throws: CacheException
   Future<List<CartItem>> getCart() async {
     _ensureInitialized();
@@ -166,7 +166,7 @@ class StorageService {
 
   /// Đọc user data
   /// 
-  /// Returns: Map<String, dynamic>? - User data nếu có, null nếu không có
+  /// Returns: `Map<String, dynamic>?` - User data nếu có, null nếu không có
   /// Throws: CacheException
   Future<Map<String, dynamic>?> getUserData() async {
     _ensureInitialized();

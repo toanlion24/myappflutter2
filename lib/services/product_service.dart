@@ -19,7 +19,7 @@ class ProductService {
   /// [categoryId] - Lọc theo danh mục (optional)
   /// [isFeatured] - Chỉ lấy sản phẩm nổi bật (optional)
   /// 
-  /// Returns: List<Product>
+  /// Returns: `List<Product>`
   /// Throws: NetworkException, ServerException
   Future<List<Product>> getProducts({
     int page = 1,
@@ -89,7 +89,7 @@ class ProductService {
   /// [page] - Số trang
   /// [pageSize] - Số sản phẩm mỗi trang
   /// 
-  /// Returns: List<Product>
+  /// Returns: `List<Product>`
   /// Throws: NetworkException, ServerException
   Future<List<Product>> getProductsByCategory(
     String categoryId, {
@@ -109,7 +109,7 @@ class ProductService {
   /// [page] - Số trang
   /// [pageSize] - Số sản phẩm mỗi trang
   /// 
-  /// Returns: List<Product>
+  /// Returns: `List<Product>`
   /// Throws: NetworkException, ServerException
   Future<List<Product>> searchProducts(
     String query, {
@@ -150,7 +150,7 @@ class ProductService {
   /// 
   /// [limit] - Số lượng sản phẩm cần lấy
   /// 
-  /// Returns: List<Product>
+  /// Returns: `List<Product>`
   Future<List<Product>> getFeaturedProducts({int limit = 10}) async {
     final products = await getProducts(
       page: 1,
@@ -164,7 +164,7 @@ class ProductService {
   /// 
   /// [limit] - Số lượng sản phẩm cần lấy
   /// 
-  /// Returns: List<Product>
+  /// Returns: `List<Product>`
   Future<List<Product>> getLatestProducts({int limit = 10}) async {
     final products = await getProducts(page: 1, pageSize: limit);
     // Giả sử API trả về sản phẩm mới nhất trước
@@ -267,6 +267,8 @@ class ProductService {
         isActive: true,
         rating: 4.5,
         reviewCount: 120,
+        brand: 'Apple',
+        tags: ['smartphone', 'premium', 'camera', '5G'],
         createdAt: DateTime.now().subtract(const Duration(days: 30)),
       ),
       Product(
@@ -285,6 +287,8 @@ class ProductService {
         isActive: true,
         rating: 4.7,
         reviewCount: 85,
+        brand: 'Samsung',
+        tags: ['smartphone', 'premium', 'camera', 'S-Pen', '5G'],
         createdAt: DateTime.now().subtract(const Duration(days: 20)),
       ),
       Product(
@@ -303,6 +307,8 @@ class ProductService {
         isActive: true,
         rating: 4.9,
         reviewCount: 45,
+        brand: 'Apple',
+        tags: ['laptop', 'premium', 'creative', 'professional', 'M3'],
         createdAt: DateTime.now().subtract(const Duration(days: 60)),
       ),
       Product(
@@ -321,6 +327,8 @@ class ProductService {
         isActive: true,
         rating: 4.6,
         reviewCount: 78,
+        brand: 'Apple',
+        tags: ['tablet', 'portable', 'creative'],
         createdAt: DateTime.now().subtract(const Duration(days: 40)),
       ),
       Product(
@@ -339,6 +347,8 @@ class ProductService {
         isActive: true,
         rating: 4.8,
         reviewCount: 200,
+        brand: 'Apple',
+        tags: ['earbuds', 'noise-cancelling', 'wireless', 'premium'],
         createdAt: DateTime.now().subtract(const Duration(days: 90)),
       ),
       Product(
@@ -357,6 +367,8 @@ class ProductService {
         isActive: true,
         rating: 4.7,
         reviewCount: 150,
+        brand: 'Sony',
+        tags: ['headphones', 'noise-cancelling', 'wireless', 'premium', 'audio'],
         createdAt: DateTime.now().subtract(const Duration(days: 70)),
       ),
       Product(
@@ -375,6 +387,8 @@ class ProductService {
         isActive: true,
         rating: 4.6,
         reviewCount: 95,
+        brand: 'Apple',
+        tags: ['smartwatch', 'fitness', 'health', 'GPS'],
         createdAt: DateTime.now().subtract(const Duration(days: 45)),
       ),
       Product(
@@ -393,8 +407,116 @@ class ProductService {
         isActive: true,
         rating: 4.5,
         reviewCount: 65,
+        brand: 'Samsung',
+        tags: ['smartwatch', 'fitness', 'health', 'AMOLED'],
         createdAt: DateTime.now().subtract(const Duration(days: 55)),
       ),
     ];
+  }
+
+  /// Lấy danh sách variants của product
+  /// 
+  /// [productId] - ID của product
+  /// 
+  /// Returns: `List<ProductVariant>`
+  /// Throws: NetworkException, ServerException
+  Future<List<ProductVariant>> getProductVariants(String productId) async {
+    try {
+      final response = await _apiService.get('/products/$productId/variants');
+
+      final data = response['data'] ?? response;
+      final variantsList = data['variants'] as List? ?? [];
+      
+      return variantsList
+          .map((json) => ProductVariant.fromJson(json as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Tạo variant mới cho product
+  /// 
+  /// [productId] - ID của product
+  /// [variant] - ProductVariant object
+  /// [token] - Authentication token
+  /// 
+  /// Returns: ProductVariant
+  /// Throws: NetworkException, ServerException
+  Future<ProductVariant> createProductVariant(
+    String productId,
+    Map<String, dynamic> variantData, {
+    String? token,
+  }) async {
+    try {
+      final response = await _apiService.post(
+        '/products/$productId/variants',
+        body: variantData,
+        token: token,
+      );
+
+      final data = response['data'] ?? response;
+      return ProductVariant.fromJson(data as Map<String, dynamic>);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Cập nhật variant
+  /// 
+  /// [productId] - ID của product
+  /// [variantId] - ID của variant
+  /// [updates] - Map chứa các fields cần cập nhật
+  /// [token] - Authentication token
+  /// 
+  /// Returns: ProductVariant
+  /// Throws: NetworkException, ServerException
+  Future<ProductVariant> updateProductVariant(
+    String productId,
+    String variantId,
+    Map<String, dynamic> updates, {
+    String? token,
+  }) async {
+    try {
+      final response = await _apiService.put(
+        '/products/$productId/variants/$variantId',
+        body: updates,
+        token: token,
+      );
+
+      final data = response['data'] ?? response;
+      return ProductVariant.fromJson(data as Map<String, dynamic>);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Cập nhật stock của variant
+  /// 
+  /// [productId] - ID của product
+  /// [variantId] - ID của variant
+  /// [stock] - Số lượng stock mới
+  /// [token] - Authentication token
+  /// 
+  /// Returns: ProductVariant
+  /// Throws: NetworkException, ServerException
+  Future<ProductVariant> updateVariantStock(
+    String productId,
+    String variantId,
+    int stock, {
+    String? token,
+  }) async {
+    try {
+      final response = await _apiService.post(
+        '/products/$productId/variants/$variantId/stock',
+        body: {'stock': stock},
+        token: token,
+      );
+
+      final data = response['data'] ?? response;
+      return ProductVariant.fromJson(data as Map<String, dynamic>);
+    } catch (e) {
+      rethrow;
+    }
   }
 }

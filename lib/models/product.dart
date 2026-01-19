@@ -1,4 +1,5 @@
 import 'category.dart';
+import 'product_variant.dart';
 
 /// Product Model
 /// Thông tin sản phẩm
@@ -17,6 +18,12 @@ class Product {
   final bool isActive; // Sản phẩm đang hoạt động
   final double? rating; // Đánh giá (1-5)
   final int? reviewCount; // Số lượng đánh giá
+  final bool hasVariants; // Có biến thể không
+  final List<String> variantAttributes; // Danh sách attributes (ví dụ: ['color', 'size'])
+  final List<ProductVariant>? variants; // Danh sách variants
+  final String? shopId; // ID của shop
+  final List<String> tags; // Tags của sản phẩm
+  final String? brand; // Thương hiệu
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -35,6 +42,12 @@ class Product {
     this.isActive = true,
     this.rating,
     this.reviewCount,
+    this.hasVariants = false,
+    this.variantAttributes = const [],
+    this.variants,
+    this.shopId,
+    this.tags = const [],
+    this.brand,
     this.createdAt,
     this.updatedAt,
   });
@@ -52,7 +65,29 @@ class Product {
   }
 
   /// Còn hàng không
-  bool get isInStock => stock > 0;
+  bool get isInStock {
+    if (hasVariants && variants != null && variants!.isNotEmpty) {
+      // Kiểm tra nếu có ít nhất một variant còn hàng
+      return variants!.any((v) => v.isInStock);
+    }
+    return stock > 0;
+  }
+
+  /// Lấy variant theo attributes
+  ProductVariant? getVariantByAttributes(Map<String, String> attributes) {
+    if (!hasVariants || variants == null) return null;
+    
+    return variants!.firstWhere(
+      (v) {
+        if (v.attributes.length != attributes.length) return false;
+        for (final entry in attributes.entries) {
+          if (v.attributes[entry.key] != entry.value) return false;
+        }
+        return true;
+      },
+      orElse: () => variants!.first,
+    );
+  }
 
   /// Tạo Product từ JSON (từ API)
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -77,6 +112,20 @@ class Product {
       isActive: json['is_active'] as bool? ?? true,
       rating: json['rating'] != null ? (json['rating'] as num).toDouble() : null,
       reviewCount: json['review_count'] as int?,
+      hasVariants: json['has_variants'] as bool? ?? false,
+      variantAttributes: json['variant_attributes'] != null
+          ? List<String>.from(json['variant_attributes'] as List)
+          : [],
+      variants: json['variants'] != null
+          ? (json['variants'] as List)
+              .map((item) => ProductVariant.fromJson(item as Map<String, dynamic>))
+              .toList()
+          : null,
+      shopId: json['shop_id'] as String?,
+      tags: json['tags'] != null
+          ? List<String>.from(json['tags'] as List)
+          : [],
+      brand: json['brand'] as String?,
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : null,
@@ -103,6 +152,12 @@ class Product {
       'is_active': isActive,
       'rating': rating,
       'review_count': reviewCount,
+      'has_variants': hasVariants,
+      'variant_attributes': variantAttributes,
+      'variants': variants?.map((v) => v.toJson()).toList(),
+      'shop_id': shopId,
+      'tags': tags,
+      'brand': brand,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
     };
@@ -124,6 +179,12 @@ class Product {
     bool? isActive,
     double? rating,
     int? reviewCount,
+    bool? hasVariants,
+    List<String>? variantAttributes,
+    List<ProductVariant>? variants,
+    String? shopId,
+    List<String>? tags,
+    String? brand,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -142,6 +203,12 @@ class Product {
       isActive: isActive ?? this.isActive,
       rating: rating ?? this.rating,
       reviewCount: reviewCount ?? this.reviewCount,
+      hasVariants: hasVariants ?? this.hasVariants,
+      variantAttributes: variantAttributes ?? this.variantAttributes,
+      variants: variants ?? this.variants,
+      shopId: shopId ?? this.shopId,
+      tags: tags ?? this.tags,
+      brand: brand ?? this.brand,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

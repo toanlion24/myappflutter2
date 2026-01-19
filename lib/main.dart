@@ -9,6 +9,7 @@ import 'services/product_service.dart';
 import 'features/cart/providers/cart_provider.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/products/providers/product_provider.dart';
+import 'features/checkout/providers/checkout_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,8 @@ void main() async {
           create: (_) =>
               ProductProvider(productService)..loadProducts(refresh: true),
         ),
+        // Checkout Provider
+        ChangeNotifierProvider(create: (_) => CheckoutProvider()),
       ],
       child: const MyApp(),
     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../models/user.dart';
+import '../../../models/shop.dart';
 import '../../../services/api_service.dart';
 import '../../../services/storage_service.dart';
 import '../../../core/constants/app_constants.dart';
@@ -8,6 +9,7 @@ import '../../../core/errors/app_exceptions.dart';
 /// Auth Provider
 /// State management cho authentication (đăng nhập, đăng ký, đăng xuất)
 class AuthProvider with ChangeNotifier {
+  // ignore: unused_field
   final ApiService _apiService;
   final StorageService _storageService;
 
@@ -100,8 +102,6 @@ class AuthProvider with ChangeNotifier {
       }
 
       // Gọi API login
-      // TODO: Khi có API thật, uncomment và cập nhật endpoint
-      /*
       final response = await _apiService.post(
         '/auth/login',
         body: {
@@ -110,21 +110,11 @@ class AuthProvider with ChangeNotifier {
         },
       );
 
-      _token = response['token'] ?? response['access_token'];
-      final userData = response['user'] ?? response['data'];
+      // Backend trả về format: { success: true, data: { token: "...", user: {...} } }
+      final data = response['data'] ?? response;
+      _token = data['token'] ?? data['access_token'];
+      final userData = data['user'] ?? data;
       _user = User.fromJson(userData);
-      */
-
-      // Mock data cho development
-      // TODO: Xóa khi có API thật
-      await Future.delayed(Duration(seconds: 1)); // Simulate API call
-      _token = 'mock_token_${DateTime.now().millisecondsSinceEpoch}';
-      _user = User(
-        id: 'user_1',
-        email: email,
-        fullName: email.split('@').first,
-        isEmailVerified: true,
-      );
 
       _isAuthenticated = true;
 
@@ -136,13 +126,23 @@ class AuthProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } on NetworkException catch (e) {
-      _setError('Lỗi mạng: ${e.message}');
+      _setError('Không có kết nối internet. Vui lòng kiểm tra lại.');
       return false;
     } on ServerException catch (e) {
-      _setError('Lỗi server: ${e.message}');
+      // Parse error message để hiển thị thân thiện hơn
+      final message = e.message.toLowerCase();
+      if (message.contains('invalid email') || message.contains('invalid password')) {
+        _setError('Email hoặc mật khẩu không đúng');
+      } else if (message.contains('not found')) {
+        _setError('Tài khoản không tồn tại');
+      } else if (message.contains('unauthorized')) {
+        _setError('Email hoặc mật khẩu không đúng');
+      } else {
+        _setError('Đăng nhập thất bại: ${e.message}');
+      }
       return false;
     } catch (e) {
-      _setError('Đăng nhập thất bại: ${e.toString()}');
+      _setError('Đăng nhập thất bại. Vui lòng thử lại sau.');
       return false;
     } finally {
       _setLoading(false);
@@ -154,12 +154,14 @@ class AuthProvider with ChangeNotifier {
   /// [email] - Email người dùng
   /// [password] - Mật khẩu
   /// [fullName] - Tên đầy đủ (optional)
+  /// [role] - Vai trò (buyer hoặc seller)
   /// 
   /// Returns: true nếu đăng ký thành công
   Future<bool> register(
     String email,
     String password, {
     String? fullName,
+    UserRole role = UserRole.buyer,
   }) async {
     _setLoading(true);
     _clearError();
@@ -186,32 +188,21 @@ class AuthProvider with ChangeNotifier {
       }
 
       // Gọi API register
-      // TODO: Khi có API thật, uncomment và cập nhật endpoint
-      /*
       final response = await _apiService.post(
         '/auth/register',
         body: {
           'email': email,
           'password': password,
-          'full_name': fullName,
+          'fullName': fullName,
+          if (role == UserRole.seller) 'role': 'seller',
         },
       );
 
-      _token = response['token'] ?? response['access_token'];
-      final userData = response['user'] ?? response['data'];
+      // Backend trả về format: { success: true, data: { token: "...", user: {...} } }
+      final data = response['data'] ?? response;
+      _token = data['token'] ?? data['access_token'];
+      final userData = data['user'] ?? data;
       _user = User.fromJson(userData);
-      */
-
-      // Mock data cho development
-      // TODO: Xóa khi có API thật
-      await Future.delayed(Duration(seconds: 1)); // Simulate API call
-      _token = 'mock_token_${DateTime.now().millisecondsSinceEpoch}';
-      _user = User(
-        id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-        email: email,
-        fullName: fullName,
-        isEmailVerified: false,
-      );
 
       _isAuthenticated = true;
 
@@ -223,13 +214,23 @@ class AuthProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } on NetworkException catch (e) {
-      _setError('Lỗi mạng: ${e.message}');
+      _setError('Không có kết nối internet. Vui lòng kiểm tra lại.');
       return false;
     } on ServerException catch (e) {
-      _setError('Lỗi server: ${e.message}');
+      // Parse error message để hiển thị thân thiện hơn
+      final message = e.message.toLowerCase();
+      if (message.contains('already registered') || message.contains('duplicate')) {
+        _setError('Email này đã được đăng ký. Vui lòng sử dụng email khác hoặc đăng nhập.');
+      } else if (message.contains('invalid email')) {
+        _setError('Email không hợp lệ');
+      } else if (message.contains('password')) {
+        _setError('Mật khẩu không hợp lệ: ${e.message}');
+      } else {
+        _setError('Đăng ký thất bại: ${e.message}');
+      }
       return false;
     } catch (e) {
-      _setError('Đăng ký thất bại: ${e.toString()}');
+      _setError('Đăng ký thất bại. Vui lòng thử lại sau.');
       return false;
     } finally {
       _setLoading(false);
@@ -269,20 +270,18 @@ class AuthProvider with ChangeNotifier {
   /// Dùng khi token có nhưng user data không có trong storage
   Future<void> _loadUserFromApi() async {
     try {
-      // TODO: Khi có API thật, uncomment
-      /*
       final response = await _apiService.get(
-        '/user/profile',
+        '/auth/profile',
         token: _token,
       );
 
+      // Backend trả về format: { success: true, data: {...} }
       final userData = response['data'] ?? response;
       _user = User.fromJson(userData);
       _isAuthenticated = true;
 
       // Lưu user data vào storage
       await _storageService.saveUserData(_user!.toJson());
-      */
     } catch (e) {
       debugPrint('Load user from API error: $e');
       // Nếu không load được, logout
@@ -309,26 +308,18 @@ class AuthProvider with ChangeNotifier {
     _clearError();
 
     try {
-      // TODO: Khi có API thật, uncomment
-      /*
       final response = await _apiService.put(
-        '/user/profile',
+        '/auth/profile',
         body: {
-          if (fullName != null) 'full_name': fullName,
+          if (fullName != null) 'fullName': fullName,
           if (phone != null) 'phone': phone,
         },
         token: _token,
       );
 
+      // Backend trả về format: { success: true, data: {...} }
       final userData = response['data'] ?? response;
       _user = User.fromJson(userData);
-      */
-
-      // Mock update
-      _user = _user!.copyWith(
-        fullName: fullName ?? _user!.fullName,
-        phone: phone ?? _user!.phone,
-      );
 
       // Lưu user data vào storage
       await _storageService.saveUserData(_user!.toJson());
@@ -338,6 +329,366 @@ class AuthProvider with ChangeNotifier {
       return true;
     } catch (e) {
       _setError('Cập nhật thông tin thất bại: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Đăng ký tài khoản Seller
+  /// 
+  /// [email] - Email người dùng
+  /// [password] - Mật khẩu
+  /// [fullName] - Tên đầy đủ (optional)
+  /// 
+  /// Returns: true nếu đăng ký thành công
+  Future<bool> registerAsSeller(
+    String email,
+    String password, {
+    String? fullName,
+  }) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // Validate
+      if (email.isEmpty || password.isEmpty) {
+        _setError('Vui lòng nhập đầy đủ thông tin');
+        return false;
+      }
+
+      if (password.length < AppConstants.minPasswordLength) {
+        _setError(
+          'Mật khẩu phải có ít nhất ${AppConstants.minPasswordLength} ký tự',
+        );
+        return false;
+      }
+
+      // Gọi API register-seller
+      final response = await _apiService.post(
+        '/auth/register-seller',
+        body: {
+          'email': email,
+          'password': password,
+          'fullName': fullName,
+        },
+      );
+
+      // Backend trả về format: { success: true, data: { token: "...", user: {...} } }
+      final data = response['data'] ?? response;
+      _token = data['token'] ?? data['access_token'];
+      final userData = data['user'] ?? data;
+      _user = User.fromJson(userData);
+
+      _isAuthenticated = true;
+
+      // Lưu token và user data vào storage
+      await _storageService.saveToken(_token!);
+      await _storageService.saveUserData(_user!.toJson());
+
+      _clearError();
+      notifyListeners();
+      return true;
+    } on NetworkException catch (e) {
+      _setError('Lỗi mạng: ${e.message}');
+      return false;
+    } on ServerException catch (e) {
+      _setError('Lỗi server: ${e.message}');
+      return false;
+    } catch (e) {
+      _setError('Đăng ký thất bại: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Tạo shop (cho Seller)
+  /// 
+  /// [name] - Tên shop
+  /// [description] - Mô tả shop (optional)
+  /// [logoUrl] - URL logo shop (optional)
+  /// 
+  /// Returns: Shop nếu tạo thành công, null nếu thất bại
+  Future<Shop?> createShop({
+    required String name,
+    String? description,
+    String? logoUrl,
+  }) async {
+    if (!_isAuthenticated || _user == null) {
+      _setError('Chưa đăng nhập');
+      return null;
+    }
+
+    if (!_user!.isSeller) {
+      _setError('Chỉ Seller mới có thể tạo shop');
+      return null;
+    }
+
+    _setLoading(true);
+    _clearError();
+
+    try {
+      final response = await _apiService.post(
+        '/auth/create-shop',
+        body: {
+          'name': name,
+          if (description != null) 'description': description,
+          if (logoUrl != null) 'logoUrl': logoUrl,
+        },
+        token: _token,
+      );
+
+      // Backend trả về format: { success: true, data: {...} }
+      final shopData = response['data'] ?? response;
+      final shop = Shop.fromJson(shopData);
+
+      // Cập nhật user với shopId mới
+      _user = _user!.copyWith(shopId: shop.id);
+      await _storageService.saveUserData(_user!.toJson());
+
+      _clearError();
+      notifyListeners();
+      return shop;
+    } catch (e) {
+      _setError('Tạo shop thất bại: ${e.toString()}');
+      return null;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Lấy permissions của user hiện tại
+  /// 
+  /// Returns: Map chứa thông tin permissions
+  Future<Map<String, dynamic>?> getPermissions() async {
+    if (!_isAuthenticated || _token == null) {
+      return null;
+    }
+
+    try {
+      final response = await _apiService.get(
+        '/auth/permissions',
+        token: _token,
+      );
+
+      final permissionsData = response['data'] ?? response;
+      return Map<String, dynamic>.from(permissionsData);
+    } catch (e) {
+      debugPrint('Get permissions error: $e');
+      return null;
+    }
+  }
+
+  /// Quên mật khẩu - Gửi email reset password
+  /// 
+  /// [email] - Email người dùng
+  /// 
+  /// Returns: true nếu gửi email thành công
+  Future<bool> forgotPassword(String email) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // Validate
+      if (email.isEmpty) {
+        _setError('Vui lòng nhập email');
+        return false;
+      }
+
+      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email.trim())) {
+        _setError('Email không hợp lệ');
+        return false;
+      }
+
+      // Gọi API forgot password
+      final response = await _apiService.post(
+        '/auth/forgot-password',
+        body: {
+          'email': email.trim(),
+        },
+      );
+
+      // Backend trả về success ngay cả khi email không tồn tại (security)
+      _clearError();
+      notifyListeners();
+      return true;
+    } on NetworkException catch (e) {
+      _setError('Lỗi mạng: ${e.message}');
+      return false;
+    } on ServerException catch (e) {
+      // Parse error message
+      final message = e.message.toLowerCase();
+      if (message.contains('not found') || message.contains('invalid')) {
+        _setError('Email không tồn tại trong hệ thống');
+      } else {
+        _setError('Gửi email thất bại: ${e.message}');
+      }
+      return false;
+    } catch (e) {
+      _setError('Gửi email thất bại: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Đặt lại mật khẩu với token
+  /// 
+  /// [token] - Reset token từ email
+  /// [newPassword] - Mật khẩu mới
+  /// 
+  /// Returns: true nếu đặt lại thành công
+  Future<bool> resetPassword(String token, String newPassword) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // Validate
+      if (token.isEmpty) {
+        _setError('Token không hợp lệ');
+        return false;
+      }
+
+      if (newPassword.isEmpty) {
+        _setError('Vui lòng nhập mật khẩu mới');
+        return false;
+      }
+
+      if (newPassword.length < AppConstants.minPasswordLength) {
+        _setError(
+          'Mật khẩu phải có ít nhất ${AppConstants.minPasswordLength} ký tự',
+        );
+        return false;
+      }
+
+      if (newPassword.length > AppConstants.maxPasswordLength) {
+        _setError(
+          'Mật khẩu không được quá ${AppConstants.maxPasswordLength} ký tự',
+        );
+        return false;
+      }
+
+      // Gọi API reset password
+      final response = await _apiService.post(
+        '/auth/reset-password',
+        body: {
+          'token': token,
+          'newPassword': newPassword,
+        },
+      );
+
+      _clearError();
+      notifyListeners();
+      return true;
+    } on NetworkException catch (e) {
+      _setError('Lỗi mạng: ${e.message}');
+      return false;
+    } on ServerException catch (e) {
+      // Parse error message
+      final message = e.message.toLowerCase();
+      if (message.contains('invalid') || message.contains('expired')) {
+        _setError('Token không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu lại.');
+      } else if (message.contains('password')) {
+        _setError('Mật khẩu không hợp lệ: ${e.message}');
+      } else {
+        _setError('Đặt lại mật khẩu thất bại: ${e.message}');
+      }
+      return false;
+    } catch (e) {
+      _setError('Đặt lại mật khẩu thất bại: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Gửi email xác thực
+  /// 
+  /// Returns: true nếu gửi email thành công
+  Future<bool> sendVerificationEmail() async {
+    if (!_isAuthenticated || _token == null) {
+      _setError('Chưa đăng nhập');
+      return false;
+    }
+
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // Gọi API send verification email
+      final response = await _apiService.post(
+        '/auth/send-verification-email',
+        token: _token,
+      );
+
+      _clearError();
+      notifyListeners();
+      return true;
+    } on NetworkException catch (e) {
+      _setError('Lỗi mạng: ${e.message}');
+      return false;
+    } on ServerException catch (e) {
+      final message = e.message.toLowerCase();
+      if (message.contains('already verified')) {
+        _setError('Email đã được xác thực rồi');
+      } else {
+        _setError('Gửi email thất bại: ${e.message}');
+      }
+      return false;
+    } catch (e) {
+      _setError('Gửi email thất bại: ${e.toString()}');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  /// Xác thực email với token
+  /// 
+  /// [token] - Verification token từ email
+  /// 
+  /// Returns: true nếu xác thực thành công
+  Future<bool> verifyEmail(String token) async {
+    _setLoading(true);
+    _clearError();
+
+    try {
+      // Validate
+      if (token.isEmpty) {
+        _setError('Token không hợp lệ');
+        return false;
+      }
+
+      // Gọi API verify email
+      final response = await _apiService.post(
+        '/auth/verify-email',
+        body: {
+          'token': token,
+        },
+      );
+
+      // Update user data
+      final userData = response['data'] ?? response;
+      _user = User.fromJson(userData);
+      await _storageService.saveUserData(_user!.toJson());
+
+      _clearError();
+      notifyListeners();
+      return true;
+    } on NetworkException catch (e) {
+      _setError('Lỗi mạng: ${e.message}');
+      return false;
+    } on ServerException catch (e) {
+      final message = e.message.toLowerCase();
+      if (message.contains('invalid') || message.contains('expired')) {
+        _setError('Token không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu lại.');
+      } else {
+        _setError('Xác thực email thất bại: ${e.message}');
+      }
+      return false;
+    } catch (e) {
+      _setError('Xác thực email thất bại: ${e.toString()}');
       return false;
     } finally {
       _setLoading(false);

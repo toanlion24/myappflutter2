@@ -1,5 +1,41 @@
 import 'address.dart';
 
+/// User Role Enum
+enum UserRole {
+  guest,
+  buyer,
+  seller,
+  admin;
+
+  static UserRole fromString(String value) {
+    switch (value.toLowerCase()) {
+      case 'guest':
+        return UserRole.guest;
+      case 'buyer':
+        return UserRole.buyer;
+      case 'seller':
+        return UserRole.seller;
+      case 'admin':
+        return UserRole.admin;
+      default:
+        return UserRole.buyer;
+    }
+  }
+
+  String get value {
+    switch (this) {
+      case UserRole.guest:
+        return 'guest';
+      case UserRole.buyer:
+        return 'buyer';
+      case UserRole.seller:
+        return 'seller';
+      case UserRole.admin:
+        return 'admin';
+    }
+  }
+}
+
 /// User Model
 /// Thông tin người dùng
 class User {
@@ -10,6 +46,10 @@ class User {
   final String? avatarUrl; // URL ảnh đại diện
   final List<Address>? addresses; // Danh sách địa chỉ
   final bool isEmailVerified; // Email đã xác thực chưa
+  final bool isAdmin; // Quyền admin
+  final UserRole role; // Vai trò người dùng
+  final String? shopId; // ID shop (cho Seller)
+  final List<String> permissions; // Danh sách permissions
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -21,6 +61,10 @@ class User {
     this.avatarUrl,
     this.addresses,
     this.isEmailVerified = false,
+    this.isAdmin = false,
+    this.role = UserRole.buyer,
+    this.shopId,
+    this.permissions = const [],
     this.createdAt,
     this.updatedAt,
   });
@@ -37,6 +81,23 @@ class User {
     );
   }
 
+  /// Kiểm tra user có role cụ thể không
+  bool hasRole(UserRole role) {
+    return this.role == role || isAdmin;
+  }
+
+  /// Kiểm tra user có phải seller không
+  bool get isSeller => role == UserRole.seller || isAdmin;
+
+  /// Kiểm tra user có thể quản lý shop không
+  bool canManageShop(String shopId) {
+    if (isAdmin || role == UserRole.admin) return true;
+    if (role == UserRole.seller && this.shopId != null) {
+      return this.shopId == shopId;
+    }
+    return false;
+  }
+
   /// Tạo User từ JSON (từ API)
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
@@ -51,6 +112,14 @@ class User {
               .toList()
           : null,
       isEmailVerified: json['is_email_verified'] as bool? ?? false,
+      isAdmin: json['is_admin'] as bool? ?? false,
+      role: json['role'] != null
+          ? UserRole.fromString(json['role'] as String)
+          : UserRole.buyer,
+      shopId: json['shop_id'] as String?,
+      permissions: json['permissions'] != null
+          ? (json['permissions'] as List).map((e) => e.toString()).toList()
+          : [],
       createdAt: json['created_at'] != null
           ? DateTime.parse(json['created_at'] as String)
           : null,
@@ -70,6 +139,10 @@ class User {
       'avatar_url': avatarUrl,
       'addresses': addresses?.map((address) => address.toJson()).toList(),
       'is_email_verified': isEmailVerified,
+      'is_admin': isAdmin,
+      'role': role.value,
+      'shop_id': shopId,
+      'permissions': permissions,
       'created_at': createdAt?.toIso8601String(),
       'updated_at': updatedAt?.toIso8601String(),
     };
@@ -84,6 +157,10 @@ class User {
     String? avatarUrl,
     List<Address>? addresses,
     bool? isEmailVerified,
+    bool? isAdmin,
+    UserRole? role,
+    String? shopId,
+    List<String>? permissions,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -95,6 +172,10 @@ class User {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       addresses: addresses ?? this.addresses,
       isEmailVerified: isEmailVerified ?? this.isEmailVerified,
+      isAdmin: isAdmin ?? this.isAdmin,
+      role: role ?? this.role,
+      shopId: shopId ?? this.shopId,
+      permissions: permissions ?? this.permissions,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

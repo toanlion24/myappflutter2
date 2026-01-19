@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import '../../../models/cart_item.dart';
 import '../../../models/product.dart';
+import '../../../models/product_variant.dart';
 import '../../../services/storage_service.dart';
+import '../../../services/inventory_service.dart';
 import '../../../core/constants/app_constants.dart';
 
 /// Cart Provider
@@ -9,6 +11,7 @@ import '../../../core/constants/app_constants.dart';
 /// Quản lý cart items, tự động lưu vào local storage
 class CartProvider with ChangeNotifier {
   final StorageService _storageService;
+  final InventoryService _inventoryService = InventoryService();
   List<CartItem> _cartItems = [];
   bool _isLoading = false;
   String? _errorMessage;
@@ -91,10 +94,15 @@ class CartProvider with ChangeNotifier {
   /// 
   /// [product] - Sản phẩm cần thêm
   /// [quantity] - Số lượng (mặc định: 1)
+  /// [variant] - Variant của sản phẩm (nếu có)
   /// 
   /// Returns: true nếu thêm thành công
   /// Throws: Exception nếu không thể thêm
-  Future<bool> addToCart(Product product, {int quantity = 1}) async {
+  Future<bool> addToCart(
+    Product product, {
+    int quantity = 1,
+    ProductVariant? variant,
+  }) async {
     // Validate
     if (quantity <= 0) {
       _setError('Số lượng phải lớn hơn 0');
@@ -106,20 +114,39 @@ class CartProvider with ChangeNotifier {
       return false;
     }
 
-    if (isFull && !_cartItems.any((item) => item.product.id == product.id)) {
+    // Kiểm tra stock
+    int availableStock;
+    if (variant != null) {
+      // Kiểm tra stock của variant
+      if (!variant.isInStock) {
+        _setError('Variant này đã hết hàng');
+        return false;
+      }
+      if (variant.availableStock < quantity) {
+        _setError('Không đủ hàng (còn ${variant.availableStock} sản phẩm)');
+        return false;
+      }
+      availableStock = variant.availableStock;
+    } else {
+      // Kiểm tra stock của product
+      if (product.stock < quantity) {
+        _setError('Không đủ hàng (còn ${product.stock} sản phẩm)');
+        return false;
+      }
+      availableStock = product.stock;
+    }
+
+    if (isFull && !_cartItems.any((item) =>
+        item.product.id == product.id && item.variantId == variant?.id)) {
       _setError('Giỏ hàng đã đầy (tối đa ${AppConstants.maxCartItems} sản phẩm)');
       return false;
     }
 
-    if (product.stock < quantity) {
-      _setError('Không đủ hàng (còn ${product.stock} sản phẩm)');
-      return false;
-    }
-
     try {
-      // Tìm xem sản phẩm đã có trong giỏ chưa
+      // Tìm xem sản phẩm với variant này đã có trong giỏ chưa
       final existingItemIndex = _cartItems.indexWhere(
-        (item) => item.product.id == product.id,
+        (item) =>
+            item.product.id == product.id && item.variantId == variant?.id,
       );
 
       if (existingItemIndex >= 0) {
@@ -128,8 +155,8 @@ class CartProvider with ChangeNotifier {
         final newQuantity = existingItem.quantity + quantity;
 
         // Kiểm tra stock
-        if (newQuantity > product.stock) {
-          _setError('Không đủ hàng (còn ${product.stock} sản phẩm)');
+        if (newQuantity > availableStock) {
+          _setError('Không đủ hàng (còn $availableStock sản phẩm)');
           return false;
         }
 
@@ -142,6 +169,9 @@ class CartProvider with ChangeNotifier {
         _cartItems.add(CartItem(
           product: product,
           quantity: quantity,
+          variantId: variant?.id,
+          variantAttributes: variant?.attributes,
+          variant: variant,
         ));
       }
 
@@ -157,15 +187,32 @@ class CartProvider with ChangeNotifier {
     }
   }
 
+  /// Kiểm tra stock của variant real-time
+  /// 
+  /// [variantId] - ID của variant
+  /// [quantity] - Số lượng cần kiểm tra
+  /// 
+  /// Returns: true nếu đủ stock
+  Future<bool> checkVariantStock(String variantId, int quantity) async {
+    try {
+      return await _inventoryService.checkStock(variantId, quantity);
+    } catch (e) {
+      debugPrint('Check variant stock error: $e');
+      return false;
+    }
+  }
+
   /// Xóa sản phẩm khỏi giỏ hàng
   /// 
   /// [productId] - ID của sản phẩm cần xóa
+  /// [variantId] - ID của variant (optional, nếu có)
   /// 
   /// Returns: true nếu xóa thành công
-  Future<bool> removeFromCart(String productId) async {
+  Future<bool> removeFromCart(String productId, {String? variantId}) async {
     try {
       final initialLength = _cartItems.length;
-      _cartItems.removeWhere((item) => item.product.id == productId);
+      _cartItems.removeWhere((item) =>
+          item.product.id == productId && item.variantId == variantId);
 
       // Nếu có item bị xóa, lưu vào storage
       if (_cartItems.length < initialLength) {
@@ -285,8 +332,9 @@ class CartProvider with ChangeNotifier {
   /// [productId] - ID của sản phẩm
   /// 
   /// Returns: true nếu có trong giỏ
-  bool isInCart(String productId) {
-    return _cartItems.any((item) => item.product.id == productId);
+  bool isInCart(String productId, {String? variantId}) {
+    return _cartItems.any((item) =>
+        item.product.id == productId && item.variantId == variantId);
   }
 
   /// Lấy số lượng của sản phẩm trong giỏ
